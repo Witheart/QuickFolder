@@ -1,0 +1,495 @@
+<Window x:Class="QuickFolder.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="常用文件夹"
+        Width="740"
+        Height="560"
+        MinWidth="520"
+        MinHeight="380"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        ShowInTaskbar="True"
+        AllowDrop="True"
+        Background="{DynamicResource BgBase}"
+        Foreground="{DynamicResource TextPrimary}"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        SourceInitialized="Window_SourceInitialized"
+        Deactivated="Window_Deactivated"
+        Activated="Window_Activated"
+        StateChanged="Window_StateChanged"
+        Closing="Window_Closing"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        DragEnter="Window_DragEnter"
+        DragOver="Window_DragOver"
+        DragLeave="Window_DragLeave"
+        Drop="Window_Drop">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0"/>
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- Folder / File Vector Icon Template -->
+        <DataTemplate x:Key="ItemIconTemplate">
+            <Grid Width="38" Height="34">
+                <Canvas Width="38" Height="34" x:Name="FolderCanvas">
+                    <Path Fill="#D99B26"
+                          Data="M 2,6 C 2,3.8 3.8,2 6,2 L 15,2 C 16.4,2 17.6,2.7 18.3,3.8 L 20,6 L 32,6 C 34.2,6 36,7.8 36,10 L 36,28 C 36,30.2 34.2,32 32,32 L 6,32 C 3.8,32 2,30.2 2,28 Z"/>
+                    <Path Data="M 2,11 C 2,9.3 3.3,8 5,8 L 33,8 C 34.7,8 36,9.3 36,11 L 36,28 C 36,30.2 34.2,32 32,32 L 6,32 C 3.8,32 2,30.2 2,28 Z">
+                        <Path.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#FFD86B" Offset="0"/>
+                                <GradientStop Color="#F0B432" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Path.Fill>
+                    </Path>
+                    <Line X1="5" Y1="9.2" X2="33" Y2="9.2" Stroke="#55FFF8DC" StrokeThickness="1"/>
+                </Canvas>
+
+                <Canvas Width="38" Height="34" x:Name="FileCanvas" Visibility="Collapsed">
+                    <Path Fill="#4B7BEC"
+                          Data="M 8,2 L 23,2 L 31,10 L 31,30 C 31,31.1 30.1,32 29,32 L 8,32 C 6.9,32 6,31.1 6,30 L 6,4 C 6,2.9 6.9,2 8,2 Z"/>
+                    <Path Fill="#82A8FF" Data="M 23,2 L 31,10 L 25,10 C 23.9,10 23,9.1 23,8 Z"/>
+                </Canvas>
+
+                <Border Width="13" Height="13"
+                        CornerRadius="6.5"
+                        Background="#2D88FF"
+                        BorderBrush="{DynamicResource BgCard}"
+                        BorderThickness="1.5"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Visibility="{Binding IsNetworkPath, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="N" FontSize="7.5" FontWeight="Bold" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-0.5,0,0"/>
+                </Border>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsFile}" Value="True">
+                    <Setter TargetName="FolderCanvas" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="FileCanvas" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate x:Key="SmallIconTemplate">
+            <Viewbox Width="22" Height="20">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ItemIconTemplate}"/>
+            </Viewbox>
+        </DataTemplate>
+
+        <!-- Grid Item Card Template -->
+        <DataTemplate x:Key="GridItemTemplate">
+            <Border x:Name="CardBorder"
+                    Width="122"
+                    Height="92"
+                    Margin="5"
+                    Padding="8,10,8,6"
+                    CornerRadius="8"
+                    Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderCard}"
+                    BorderThickness="1"
+                    Opacity="0.95"
+                    Cursor="Hand"
+                    AllowDrop="True"
+                    ToolTip="{Binding Path}"
+                    MouseLeftButtonDown="ItemCard_MouseLeftButtonDown"
+                    MouseMove="ItemCard_MouseMove"
+                    MouseLeftButtonUp="ItemCard_MouseLeftButtonUp"
+                    MouseRightButtonUp="ItemCard_MouseRightButtonUp"
+                    DragOver="ItemCard_DragOver"
+                    Drop="ItemCard_Drop">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <ContentPresenter Content="{Binding}"
+                                      ContentTemplate="{StaticResource ItemIconTemplate}"
+                                      HorizontalAlignment="Center"/>
+
+                    <TextBlock Grid.Row="1"
+                               Text="{Binding Name}"
+                               Foreground="{DynamicResource TextPrimary}"
+                               FontSize="12"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               TextTrimming="CharacterEllipsis"
+                               MaxHeight="34"
+                               VerticalAlignment="Center"
+                               Margin="0,6,0,0"/>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource BgCardHover}"/>
+                    <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource BorderCardHover}"/>
+                    <Setter TargetName="CardBorder" Property="Opacity" Value="1.0"/>
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- List Item Row Template -->
+        <DataTemplate x:Key="ListItemTemplate">
+            <Border x:Name="RowBorder"
+                    Height="38"
+                    Margin="2,2"
+                    Padding="10,0"
+                    CornerRadius="6"
+                    Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderCard}"
+                    BorderThickness="1"
+                    Opacity="0.95"
+                    Cursor="Hand"
+                    AllowDrop="True"
+                    ToolTip="{Binding Path}"
+                    MouseLeftButtonDown="ItemCard_MouseLeftButtonDown"
+                    MouseMove="ItemCard_MouseMove"
+                    MouseLeftButtonUp="ItemCard_MouseLeftButtonUp"
+                    MouseRightButtonUp="ItemCard_MouseRightButtonUp"
+                    DragOver="ItemCard_DragOver"
+                    Drop="ItemCard_Drop">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="190"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <ContentPresenter Content="{Binding}"
+                                      ContentTemplate="{StaticResource SmallIconTemplate}"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,10,0"/>
+
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding Name}"
+                               Foreground="{DynamicResource TextPrimary}"
+                               FontSize="12.5"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"
+                               Margin="0,0,12,0"/>
+
+                    <TextBlock Grid.Column="2"
+                               Text="{Binding Path}"
+                               Foreground="{DynamicResource TextMuted}"
+                               FontSize="11.5"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource BgCardHover}"/>
+                    <Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource BorderCardHover}"/>
+                    <Setter TargetName="RowBorder" Property="Opacity" Value="1.0"/>
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border BorderBrush="{DynamicResource BorderOuter}" BorderThickness="1" Background="{DynamicResource BgBase}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="44"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="28"/>
+            </Grid.RowDefinitions>
+
+            <!-- Top Title & Action Bar -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource BgTitleBar}"
+                    BorderBrush="{DynamicResource BorderSubtle}"
+                    BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Margin="12,0,8,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- App Title + Tiny Skin Avatar -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="TitleAvatarBorder"
+                                Width="24" Height="24"
+                                CornerRadius="12"
+                                Margin="0,0,7,0"
+                                Visibility="Collapsed"
+                                BorderBrush="{DynamicResource AccentBrush}"
+                                BorderThickness="1.2"
+                                ClipToBounds="True">
+                            <Image x:Name="TitleAvatarImage" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Border>
+
+                        <Viewbox x:Name="TitleFolderIcon" Width="18" Height="16" Margin="0,0,8,0">
+                            <Canvas Width="38" Height="34">
+                                <Path Fill="#D99B26" Data="M 2,6 C 2,3.8 3.8,2 6,2 L 15,2 L 20,6 L 32,6 C 34.2,6 36,7.8 36,10 L 36,28 C 36,30.2 34.2,32 32,32 L 6,32 C 3.8,32 2,30.2 2,28 Z"/>
+                                <Path Fill="#FFD464" Data="M 2,11 C 2,9.3 3.3,8 5,8 L 33,8 C 34.7,8 36,9.3 36,11 L 36,28 C 36,30.2 34.2,32 32,32 L 6,32 C 3.8,32 2,30.2 2,28 Z"/>
+                            </Canvas>
+                        </Viewbox>
+
+                        <TextBlock Text="常用文件夹"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimary}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Search Box -->
+                    <Border Grid.Column="1"
+                            Height="28"
+                            MaxWidth="240"
+                            Margin="14,0"
+                            CornerRadius="5"
+                            Background="{DynamicResource BgInput}"
+                            BorderBrush="{DynamicResource BorderCard}"
+                            BorderThickness="1">
+                        <Grid>
+                            <TextBox x:Name="SearchBox"
+                                     Background="Transparent"
+                                     Foreground="{DynamicResource TextPrimary}"
+                                     CaretBrush="{DynamicResource AccentBrush}"
+                                     BorderThickness="0"
+                                     Padding="8,0,24,0"
+                                     FontSize="12"
+                                     VerticalContentAlignment="Center"
+                                     TextChanged="SearchBox_TextChanged"
+                                     PreviewKeyDown="SearchBox_PreviewKeyDown"/>
+                            <TextBlock x:Name="SearchPlaceholder"
+                                       Text="搜索目录名或路径..."
+                                       Foreground="{DynamicResource TextMuted}"
+                                       FontSize="12"
+                                       Margin="9,0,0,0"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"/>
+                            <Button x:Name="ClearSearchBtn"
+                                    Content="×"
+                                    Visibility="Collapsed"
+                                    HorizontalAlignment="Right"
+                                    Width="22"
+                                    Height="22"
+                                    Margin="0,0,2,0"
+                                    Style="{StaticResource IconButtonStyle}"
+                                    Click="ClearSearch_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Right Toolbar Controls -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="+ 添加"
+                                Height="27"
+                                Padding="8,0"
+                                Margin="0,0,4,0"
+                                FontSize="12"
+                                ToolTip="选择文件夹添加到当前分类"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Click="AddFolder_Click"/>
+
+                        <Button x:Name="ViewToggleBtn"
+                                Content="列表"
+                                Height="27"
+                                Padding="8,0"
+                                Margin="0,0,4,0"
+                                FontSize="12"
+                                ToolTip="切换网格 / 列表视图"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Click="ViewToggle_Click"/>
+
+                        <Button x:Name="SkinBtn"
+                                Content="皮肤"
+                                Height="27"
+                                Padding="8,0"
+                                Margin="0,0,4,0"
+                                FontSize="12"
+                                ToolTip="切换主题皮肤（默认暗黑 / 什么猫 / 呆猫八条 / 鱼烧）"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Click="SkinBtn_Click"/>
+
+                        <Button x:Name="PinBtn"
+                                Content="置顶"
+                                Height="27"
+                                Padding="8,0"
+                                Margin="0,0,4,0"
+                                FontSize="12"
+                                ToolTip="固定窗口不自动收起（方便批量从资源管理器拖入文件夹）"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Click="PinBtn_Click"/>
+
+                        <Button x:Name="MenuBtn"
+                                Content="⋮"
+                                FontSize="15"
+                                ToolTip="更多设置"
+                                Style="{StaticResource IconButtonStyle}"
+                                Click="MenuBtn_Click"/>
+
+                        <Button Content="—"
+                                FontSize="11"
+                                ToolTip="收起到任务栏"
+                                Style="{StaticResource IconButtonStyle}"
+                                Click="Minimize_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Main Content Area -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="136"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Category Sidebar -->
+                <Border Grid.Column="0"
+                        Background="{DynamicResource BgSidebar}"
+                        BorderBrush="{DynamicResource BorderSubtle}"
+                        BorderThickness="0,0,1,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6,8,6,4">
+                            <ItemsControl x:Name="CategoryList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="CatBorder"
+                                                Height="34"
+                                                Margin="0,2"
+                                                Padding="10,0"
+                                                CornerRadius="6"
+                                                Background="Transparent"
+                                                Cursor="Hand"
+                                                AllowDrop="True"
+                                                Tag="{Binding Id}"
+                                                MouseLeftButtonUp="Category_MouseLeftButtonUp"
+                                                MouseRightButtonUp="Category_MouseRightButtonUp"
+                                                DragOver="Category_DragOver"
+                                                DragLeave="Category_DragLeave"
+                                                Drop="Category_Drop">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Name}"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           FontSize="12.5"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding Items.Count}"
+                                                           Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="11"
+                                                           VerticalAlignment="Center"
+                                                           Margin="6,0,0,0"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <Button Grid.Row="1"
+                                Content="+ 新建分类"
+                                Height="30"
+                                Margin="8,6,8,8"
+                                FontSize="12"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Click="NewCategory_Click"/>
+                    </Grid>
+                </Border>
+
+                <!-- Right Folder Items Area -->
+                <Grid Grid.Column="1" Background="{DynamicResource BgBase}">
+                    <!-- Corner Cat Mascot Watermark (behind folder cards, non-interactive) -->
+                    <Image x:Name="MascotImage"
+                           Width="156"
+                           Height="156"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Bottom"
+                           Margin="0,0,12,0"
+                           Opacity="0.94"
+                           Stretch="Uniform"
+                           IsHitTestVisible="False"
+                           Visibility="Collapsed"
+                           RenderOptions.BitmapScalingMode="HighQuality"/>
+
+                    <ScrollViewer x:Name="ItemsScroller"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Padding="10,10">
+                        <ItemsControl x:Name="FolderItemsControl"/>
+                    </ScrollViewer>
+
+                    <!-- Empty State -->
+                    <StackPanel x:Name="EmptyHint"
+                                Visibility="Collapsed"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsHitTestVisible="False">
+                        <TextBlock Text="把文件夹直接拖到这里"
+                                   FontSize="14"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="支持单个或批量拖入，点击即可直接打开"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextMuted}"
+                                   Margin="0,6,0,0"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- External Drag-Drop Visual Overlay -->
+                    <Border x:Name="DropOverlay"
+                            Visibility="Collapsed"
+                            Margin="10"
+                            CornerRadius="8"
+                            Background="{DynamicResource DropOverlayBg}"
+                            BorderBrush="{DynamicResource DropOverlayBorder}"
+                            BorderThickness="2"
+                            IsHitTestVisible="False">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock x:Name="DropOverlayText"
+                                       Text="松开鼠标添加到当前分类"
+                                       FontSize="16"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource DropOverlayTitle}"
+                                       HorizontalAlignment="Center"/>
+                            <TextBlock Text="支持文件夹、快捷方式或文件（自动去重）"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource DropOverlaySub}"
+                                       Margin="0,6,0,0"
+                                       HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- Bottom Status Bar -->
+            <Border Grid.Row="2"
+                    Background="{DynamicResource BgStatusBar}"
+                    BorderBrush="{DynamicResource BorderSubtle}"
+                    BorderThickness="0,1,0,0"
+                    Padding="12,0">
+                <Grid>
+                    <TextBlock x:Name="StatusText"
+                               Text="直接拖入文件夹即可添加 · 拖到任务栏图标悬停也可弹出"
+                               Foreground="{DynamicResource TextMuted}"
+                               FontSize="11.5"
+                               VerticalAlignment="Center"/>
+                    <TextBlock x:Name="CountText"
+                               HorizontalAlignment="Right"
+                               Foreground="{DynamicResource TextMuted}"
+                               FontSize="11.5"
+                               VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
